@@ -20,7 +20,7 @@ BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "127.0.0.1:9092,127.0.0.1:9093,
 # Description: Fixture: create unique topics and a group for one test, delete them after.
 @pytest.fixture
 def settings(tmp_path):
-    # Unique names, so tests never read each other's messages and can be rerun
+    # Testing: unique names, so tests never read each other's messages and can be rerun
     run_id = uuid.uuid4().hex[:8]
     s = Settings(
         bootstrap_servers=BOOTSTRAP,
