@@ -6,10 +6,10 @@ PYTHON ?= python3.13
 VENV := .venv
 PY := $(VENV)/bin/python
 
-.PHONY: help venv up topics ui down clean status lag stop-broker start-broker lint test test-unit test-int produce consume
+.PHONY: help venv up topics ui down clean status consumer-lag consumer-members stop-broker start-broker lint test test-unit test-int produce consume
 
 help: ## List the targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+	@grep -E '^[a-z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
 venv: ## Create .venv and install the dependencies
 	$(PYTHON) -m venv $(VENV)
@@ -36,8 +36,11 @@ status: ## Show partitions, leaders and in-sync replicas
 	docker compose exec kafka-1 $(KAFKA_BIN)/kafka-topics.sh --bootstrap-server $(BOOTSTRAP) --describe
 	docker compose exec kafka-1 $(KAFKA_BIN)/kafka-metadata-quorum.sh --bootstrap-server $(BOOTSTRAP) describe --status
 
-lag: ## Show the consumer group's offsets and lag
+consumer-lag: ## Show the consumer group's offsets and lag
 	@docker compose exec kafka-1 $(KAFKA_BIN)/kafka-consumer-groups.sh --bootstrap-server $(BOOTSTRAP) --describe --group order-processors
+
+consumer-members: ## Show every consumer in the group, including idle ones
+	@docker compose exec kafka-1 $(KAFKA_BIN)/kafka-consumer-groups.sh --bootstrap-server $(BOOTSTRAP) --describe --group order-processors --members
 
 stop-broker: ## Stop one broker: make stop-broker N=3
 	docker compose stop kafka-$(N)

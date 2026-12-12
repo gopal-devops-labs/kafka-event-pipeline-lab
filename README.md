@@ -23,11 +23,11 @@ no cost.
 
 ## About this project
 
-A hands-on portfolio lab: I developed the Python producer and consumer, the
-Kafka cluster setup, the tests and the CI pipeline, following enterprise
-practices, and tested every failure scenario below end to end. Built with
-Claude Code as a pair programmer: I made the design decisions, and ran, tested
-and reviewed every change.
+A hands-on portfolio lab. I designed the solution following enterprise
+practices, reviewed the code, and tested every failure scenario below end to
+end. The development was done with Claude Code as a pair programmer: the
+Python producer and consumer, the Kafka cluster setup, the tests and the CI
+pipeline.
 
 Shared as is under the [MIT license](LICENSE): fork it and use it freely. It
 isn't maintained for outside contributions, so issues and pull requests are
@@ -36,37 +36,78 @@ turned off.
 ## What it builds
 
 ```mermaid
-flowchart LR
-  prod["<b>Producer</b><br/>key = user_id<br/>acks=all, idempotent"]
+---
+config:
+  flowchart:
+    wrappingWidth: 640
+---
+flowchart TB
+  prod["<b>Producer</b><br/>key = user_id, acks=all, idempotent"]
+
   subgraph cluster[" "]
-    cT["<b>Kafka cluster, KRaft mode</b><br/>3 nodes, each broker + controller"]:::title
-    topic["<b>user-events</b><br/>3 partitions<br/>3 replicas each<br/>min.insync.replicas=2"]
-    dlqt["<b>user-events-dlq</b><br/>failed messages<br/>+ origin headers"]
-    cT ~~~ topic
-    cT ~~~ dlqt
+    topic["<b>Kafka cluster, KRaft mode</b>: 3 nodes, each a broker + a controller<br/>topic <b>user-events</b>: 3 partitions (P0, P1, P2) × 3 replicas, min.insync.replicas=2"]:::title
+    subgraph n1["kafka-1 (127.0.0.1:9092)"]
+      k1c(["Controller<br/>Raft voter, active"]):::ctlActive
+      subgraph k1b["Broker"]
+        k1p0["P0 follower"]:::follower
+        k1p1["P1 leader"]:::leader
+        k1p2["P2 follower"]:::follower
+      end
+    end
+    subgraph n2["kafka-2 (127.0.0.1:9093)"]
+      k2c(["Controller<br/>Raft voter, standby"]):::ctl
+      subgraph k2b["Broker"]
+        k2p0["P0 follower"]:::follower
+        k2p1["P1 follower"]:::follower
+        k2p2["P2 leader"]:::leader
+      end
+    end
+    subgraph n3["kafka-3 (127.0.0.1:9094)"]
+      k3c(["Controller<br/>Raft voter, standby"]):::ctl
+      subgraph k3b["Broker"]
+        k3p0["P0 leader"]:::leader
+        k3p1["P1 follower"]:::follower
+        k3p2["P2 follower"]:::follower
+      end
+    end
+    key["green = partition leader (all reads and writes) · grey = follower (a copy, takes over if the leader fails)"]:::title
+    topic ~~~ k1c & k2c & k3c
+    k1c ~~~ k1p0 ~~~ k1p1 ~~~ k1p2
+    k2c ~~~ k2p0 ~~~ k2p1 ~~~ k2p2
+    k3c ~~~ k3p0 ~~~ k3p1 ~~~ k3p2
+    k1p2 & k2p2 & k3p2 ~~~ key
   end
-  subgraph group[" "]
-    gT["<b>Consumer group</b><br/>order-processors"]:::title
-    c1["consumer 1"]
-    c2["consumer 2"]
-    c3["consumer 3"]
-    gT ~~~ c1
-    gT ~~~ c2
-    gT ~~~ c3
+
+  subgraph group["Consumer group: order-processors"]
+    c1["consumer 1<br/>reads P0"]
+    c2["consumer 2<br/>reads P1"]
+    c3["consumer 3<br/>reads P2"]
   end
+
+  dlqt["<b>user-events-dlq</b><br/>1 partition × 3 replicas<br/>failed messages + origin headers"]
   db[("<b>SQLite</b><br/>order + event_id<br/>in one transaction")]
-  ui["Kafka UI<br/>localhost:8080"]
-  prod -- "events" --> topic
-  topic -- "1 partition<br/>per consumer" --> group
-  group -- "valid: saved once,<br/>then offset committed" --> db
-  group -- "malformed" --> dlqt
-  ui -.-> cluster
+
+  prod -- "each message goes to its partition's leader;<br/>followers copy it" --> topic
+  key --> c1
+  key -- "each consumer reads one<br/>partition, from its leader" --> c2
+  key --> c3
+  c2 -- "valid event: saved once,<br/>then offset committed" --> db
+  c2 -- "malformed<br/>message" --> dlqt
+  ui["Kafka UI (optional)<br/>localhost:8080"] -. "browse topics,<br/>messages, lag" .-> topic
+
   classDef title fill:none,stroke:none
-  linkStyle 5,6,7 stroke:#2f81f7,stroke-width:3.0px
-  linkStyle 8 stroke:#f0883e,stroke-width:3.0px
-  style cluster stroke:#3fb950,stroke-width:3.0px
-  style group stroke:#a371f7,stroke-width:3.0px
+  classDef leader fill:#2ea043,stroke:#1a7f37,color:#ffffff
+  classDef follower fill:#d0d7de,stroke:#8c959f,color:#24292f
+  classDef ctl fill:#ddf4ff,stroke:#54aeff,color:#0a3069
+  classDef ctlActive fill:#0969da,stroke:#0550ae,color:#ffffff
+  linkStyle 15 stroke:#2f81f7,stroke-width:3px
+  linkStyle 16,17,18 stroke:#a371f7,stroke-width:3px
+  linkStyle 20 stroke:#f0883e,stroke-width:3px
+  style cluster stroke:#3fb950,stroke-width:3px
+  style group stroke:#a371f7,stroke-width:3px
 ```
+
+Leader placement is a snapshot of `make status`; Kafka moves leaders when a broker fails and moves them back later.
 
 | Part | What it does |
 |---|---|
@@ -95,7 +136,7 @@ flowchart LR
 │   ├── unit/                  # validation, store, consumer decisions with fake Kafka objects
 │   └── integration/           # end to end against the cluster
 ├── compose.yaml               # 3 Kafka nodes (KRaft), topic setup job, Kafka UI
-├── Makefile                   # make up | topics | produce | consume | status | lag | test ...
+├── Makefile                   # make up | topics | produce | consume | status | consumer-lag | consumer-members | test ...
 ├── pyproject.toml             # ruff (including security rules) and pytest settings
 ├── requirements.txt           # confluent-kafka, pinned
 ├── requirements-dev.txt       # pytest, ruff, pip-audit, pinned
@@ -202,17 +243,52 @@ has headers `original_topic`, `original_partition`, `original_offset` and
 
 ### 2. Scaling and rebalancing
 
-Start `make consume` in three terminals, then `make lag`: each consumer owns
-one partition. Start a fourth: it gets nothing, because there are only 3
-partitions. Stop one of the first three with Ctrl+C, run `make lag` again: the
-fourth takes over its partition.
+A partition is read by at most one consumer in a group, so a 4th consumer on
+3 partitions waits as a standby.
+
+1. Start `make consume` in three terminals, then:
+
+   ```bash
+   make consumer-lag       # one row per partition, each with a different CONSUMER-ID
+   ```
+
+2. Start a 4th `make consume`. It joins the group but gets no partition, so
+   `make consumer-lag` still shows 3 rows. To list every member, including
+   the idle one:
+
+   ```bash
+   make consumer-members   # 4 members: three with #PARTITIONS 1, one with 0
+   # same as:
+   docker compose exec kafka-1 /opt/kafka/bin/kafka-consumer-groups.sh \
+     --bootstrap-server kafka-1:29092 --describe --group order-processors --members
+   ```
+
+3. Stop one of the first three consumers with Ctrl+C (it leaves the group
+   cleanly), wait a few seconds, then:
+
+   ```bash
+   make consumer-members   # 3 members, all with #PARTITIONS 1
+   make consumer-lag       # the 4th consumer's ID now owns the freed partition
+   ```
+
+**Why partition 0 may show `LOG-END-OFFSET 0`:** the partition is
+`murmur2(key) % 3`. The demo's 3 keys land on P1 (`user-0`) and P2 (`user-1`,
+`user-2`), so P0 stays empty and its consumer is idle. `user-8` is the first
+key that maps to P0; to put messages on all 3 partitions:
+
+```bash
+.venv/bin/python -m pipeline.producer --users 9 --events 9
+```
+
+Key-based partitioning keeps each key's events in order, but it doesn't
+spread data evenly when there are few keys.
 
 ### 3. Crash before the commit
 
 ```bash
 make produce
 .venv/bin/python -m pipeline.consumer --crash-after 3   # exits hard after the 3rd message
-make lag                                                # LAG > 0: offsets not saved
+make consumer-lag                                       # LAG > 0: offsets not saved
 make consume                                            # after ~10 s (session timeout)
 ```
 

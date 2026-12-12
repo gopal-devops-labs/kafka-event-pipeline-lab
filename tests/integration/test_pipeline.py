@@ -14,7 +14,7 @@ from pipeline.config import Settings
 
 pytestmark = pytest.mark.integration
 
-BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092,localhost:9093,localhost:9094")
+BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "127.0.0.1:9092,127.0.0.1:9093,127.0.0.1:9094")
 
 
 # Description: Fixture: create unique topics and a group for one test, delete them after.

@@ -20,7 +20,7 @@ class Settings:
     def from_env(cls) -> "Settings":
         return cls(
             bootstrap_servers=os.getenv(
-                "KAFKA_BOOTSTRAP_SERVERS", "localhost:9092,localhost:9093,localhost:9094"
+                "KAFKA_BOOTSTRAP_SERVERS", "127.0.0.1:9092,127.0.0.1:9093,127.0.0.1:9094"
             ),
             topic=os.getenv("TOPIC", "user-events"),
             dlq_topic=os.getenv("DLQ_TOPIC", "user-events-dlq"),

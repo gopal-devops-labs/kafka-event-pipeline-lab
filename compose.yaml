@@ -34,34 +34,39 @@ x-kafka-env: &kafka-env
   KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
   # Small heaps so three nodes fit on a laptop.
   KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
+  # Data on a named volume (one per node), so `make down` keeps it and `make clean` deletes it.
+  KAFKA_LOG_DIRS: /var/lib/kafka/data
 
 services:
   kafka-1:
     <<: *kafka-node
     hostname: kafka-1
-    ports: ["9092:9092"]
+    ports: ["127.0.0.1:9092:9092"]
     environment:
       <<: *kafka-env
       KAFKA_NODE_ID: 1
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-1:29092,EXTERNAL://localhost:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-1:29092,EXTERNAL://127.0.0.1:9092
+    volumes: ["kafka-1-data:/var/lib/kafka/data"]
 
   kafka-2:
     <<: *kafka-node
     hostname: kafka-2
-    ports: ["9093:9092"]
+    ports: ["127.0.0.1:9093:9092"]
     environment:
       <<: *kafka-env
       KAFKA_NODE_ID: 2
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:29092,EXTERNAL://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:29092,EXTERNAL://127.0.0.1:9093
+    volumes: ["kafka-2-data:/var/lib/kafka/data"]
 
   kafka-3:
     <<: *kafka-node
     hostname: kafka-3
-    ports: ["9094:9092"]
+    ports: ["127.0.0.1:9094:9092"]
     environment:
       <<: *kafka-env
       KAFKA_NODE_ID: 3
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:29092,EXTERNAL://localhost:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:29092,EXTERNAL://127.0.0.1:9094
+    volumes: ["kafka-3-data:/var/lib/kafka/data"]
 
   # One-shot job: creates the topics (run with: make topics).
   kafka-init:
@@ -88,10 +93,15 @@ services:
   kafka-ui:
     image: kafbat/kafka-ui:v1.5.1
     profiles: ["ui"]
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
     depends_on:
       kafka-1: {condition: service_healthy}
     environment:
       KAFKA_CLUSTERS_0_NAME: lab-kraft
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-1:29092,kafka-2:29092,kafka-3:29092
       JAVA_OPTS: -Xmx256m
+
+volumes:
+  kafka-1-data:
+  kafka-2-data:
+  kafka-3-data:
