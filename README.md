@@ -146,6 +146,8 @@ Leader placement is a snapshot of `make status`; Kafka moves leaders when a brok
 
 ## Design choices
 
+### Features
+
 **Durability**
 - **Replication factor 3, `min.insync.replicas=2`, producer `acks=all`:** a
   write is confirmed only when 2 brokers have it. One broker can fail with no
@@ -177,15 +179,33 @@ Leader placement is a snapshot of `make status`; Kafka moves leaders when a brok
 - **Graceful shutdown:** SIGTERM (`docker stop`, Kubernetes) finishes the
   current message and leaves the group cleanly.
 
-**Pipeline**
-- **CI tests the failure modes**, not only the happy path: one broker down must
-  pass; two down must refuse writes.
+### Security
+
 - **Shift-left checks:** ruff with security rules (bandit) and gitleaks on every
   commit; pip-audit for known vulnerabilities on every PR.
 - **Pinned everything:** images, Python packages and GitHub Actions (by commit
   SHA); the workflow has read-only permissions.
+- **Loopback only:** the broker ports and Kafka UI are published on
+  `127.0.0.1`, so nothing is reachable from the network.
+- **No secrets anywhere:** the lab needs no credentials, and gitleaks checks
+  every commit to keep it that way.
 
-**Lab shortcuts** (an enterprise setup would not allow these):
+### Testing
+
+- **Unit tests (16):** event validation, the idempotency store and the
+  consumer's decisions, with no Kafka needed.
+- **Integration tests (3):** against the running 3-broker cluster, each on its
+  own uniquely named topics, so runs never see each other's messages.
+- **CI tests the failure modes**, not only the happy path: one broker down must
+  pass; two down must refuse writes.
+- **Scenarios you can run by hand:** the six [scenarios](#scenarios) below
+  cover duplicates, the DLQ, rebalancing, a crash before the commit, broker
+  failures and replay.
+
+### Lab shortcuts
+
+An enterprise setup would not allow these:
+
 - **No encryption or authentication:** listeners are PLAINTEXT. Production uses
   TLS and SASL (SCRAM or OAuth), with ACLs per topic and consumer group.
 - **All brokers on one machine:** real clusters spread brokers across
@@ -197,7 +217,9 @@ Leader placement is a snapshot of `make status`; Kafka moves leaders when a brok
   use Avro, Protobuf or JSON Schema with a registry and compatibility rules.
 - **Small JVM heaps** so three nodes fit on a laptop.
 
-**Managed equivalents** (not used here, to keep the lab free):
+### Out of scope
+
+Managed services, not used here to keep the lab free:
 
 | | Azure | AWS |
 |---|---|---|
@@ -207,9 +229,12 @@ Leader placement is a snapshot of `make status`; Kafka moves leaders when a brok
 
 ## Prerequisites
 
-- Docker with Compose v2 and about **3 GB of free memory** for the containers
-  (Docker Desktop, or colima: `colima start --cpu 4 --memory 6`)
-- Python 3.12 or later, and `make`
+- Docker with Compose v2, with **at least 4 GB of memory** given to Docker. The
+  containers use about 2 GB (3 brokers at about 0.5 GB each, Kafka UI about
+  0.3 GB); the rest is for Docker's own VM. Tested with 6 GB.
+  - Docker Desktop: Settings → Resources → Memory
+  - colima: `colima start --cpu 4 --memory 6` (its default of 2 GB is too small)
+- Python 3.13 and `make` (3.12 is allowed but not tested: `make venv PYTHON=python3.12`)
 - Optional: pre-commit
 
 ## Quick start
@@ -220,6 +245,7 @@ make up          # 3 brokers, waits until healthy (about 30 s)
 make topics      # user-events (3 partitions, 3 replicas) and user-events-dlq
 make status      # leaders, replicas, in-sync replicas, controller quorum
 make ui          # optional: Kafka UI on http://localhost:8080
+docker compose ps   # kafka-1, kafka-2, kafka-3 "Up (healthy)"; kafka-ui "Up" if started
 ```
 
 Then try the scenarios below. When you're done, follow [Cleanup](#cleanup).
@@ -362,5 +388,6 @@ gh run watch
 
 ```bash
 make clean       # stops the containers and deletes their data and the local database
+docker volume ls | grep kafka-event || echo "no lab volumes left"   # check: nothing left
 rm -rf .venv     # optional
 ```
