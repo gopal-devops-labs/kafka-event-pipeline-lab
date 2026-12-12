@@ -234,7 +234,7 @@ Managed services, not used here to keep the lab free:
   0.3 GB); the rest is for Docker's own VM. Tested with 6 GB.
   - Docker Desktop: Settings → Resources → Memory
   - colima: `colima start --cpu 4 --memory 6` (its default of 2 GB is too small)
-- Python 3.12 or later, and `make`
+- Python 3.13 and `make` (3.12 is allowed but not tested: `make venv PYTHON=python3.12`)
 - Optional: pre-commit
 
 ## Quick start
