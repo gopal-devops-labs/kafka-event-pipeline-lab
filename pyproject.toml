@@ -1,0 +1,23 @@
+[project]
+name = "kafka-event-pipeline-lab"
+version = "1.0.0"
+description = "Resilient Kafka event pipeline in Python: idempotent producer, at-least-once consumer, DLQ"
+requires-python = ">=3.12"
+license = "MIT"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, pyupgrade, bandit (security), simplify
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is how pytest checks results
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["integration: needs the Kafka cluster from compose.yaml (make up && make topics)"]
+addopts = "-ra"

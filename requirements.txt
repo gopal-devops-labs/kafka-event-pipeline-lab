@@ -1,0 +1,2 @@
+# Runtime dependency, pinned. confluent-kafka wraps librdkafka (C), the client most production Python services use.
+confluent-kafka==2.16.2

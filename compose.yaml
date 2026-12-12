@@ -1,0 +1,97 @@
+# Three-node Kafka cluster in KRaft mode (no ZooKeeper) plus Kafka UI.
+# Each node is both a broker and a controller, so the controller quorum survives one node failure.
+name: kafka-event-pipeline-lab
+
+x-kafka-node: &kafka-node
+  image: apache/kafka:4.4.0
+  restart: unless-stopped
+  healthcheck:
+    # A cheap TCP check on the internal listener (the Kafka CLI tools start a JVM, too heavy every 5 s).
+    test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/29092' || exit 1"]
+    interval: 5s
+    timeout: 3s
+    retries: 30
+    start_period: 10s
+
+x-kafka-env: &kafka-env
+  # Same cluster ID on every node: they format their storage as members of one cluster.
+  CLUSTER_ID: B5WK1NN8T9mnZkE5HjwKCQ
+  KAFKA_PROCESS_ROLES: broker,controller
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:29093,2@kafka-2:29093,3@kafka-3:29093
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  # INTERNAL: between brokers and for containers; EXTERNAL: for the Python scripts on the host.
+  KAFKA_LISTENERS: INTERNAL://:29092,CONTROLLER://:29093,EXTERNAL://:9092
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+  KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+  # Durability: 3 copies of every partition; a write needs 2 in-sync copies to succeed.
+  KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+  KAFKA_MIN_INSYNC_REPLICAS: 2
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+  # Topics are created on purpose (make topics), never by a typo in a client.
+  KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+  KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+  # Small heaps so three nodes fit on a laptop.
+  KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
+
+services:
+  kafka-1:
+    <<: *kafka-node
+    hostname: kafka-1
+    ports: ["9092:9092"]
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: 1
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-1:29092,EXTERNAL://localhost:9092
+
+  kafka-2:
+    <<: *kafka-node
+    hostname: kafka-2
+    ports: ["9093:9092"]
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: 2
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:29092,EXTERNAL://localhost:9093
+
+  kafka-3:
+    <<: *kafka-node
+    hostname: kafka-3
+    ports: ["9094:9092"]
+    environment:
+      <<: *kafka-env
+      KAFKA_NODE_ID: 3
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:29092,EXTERNAL://localhost:9094
+
+  # One-shot job: creates the topics (run with: make topics).
+  kafka-init:
+    image: apache/kafka:4.4.0
+    profiles: ["init"]
+    depends_on:
+      kafka-1: {condition: service_healthy}
+      kafka-2: {condition: service_healthy}
+      kafka-3: {condition: service_healthy}
+    environment:
+      KAFKA_HEAP_OPTS: -Xmx128m
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -e
+        T=/opt/kafka/bin/kafka-topics.sh; B=kafka-1:29092,kafka-2:29092,kafka-3:29092
+        $$T --bootstrap-server $$B --create --if-not-exists --topic user-events \
+          --partitions 3 --replication-factor 3 --config min.insync.replicas=2
+        $$T --bootstrap-server $$B --create --if-not-exists --topic user-events-dlq \
+          --partitions 1 --replication-factor 3 --config min.insync.replicas=2
+        $$T --bootstrap-server $$B --describe --topic user-events
+        $$T --bootstrap-server $$B --describe --topic user-events-dlq
+
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.5.1
+    profiles: ["ui"]
+    ports: ["8080:8080"]
+    depends_on:
+      kafka-1: {condition: service_healthy}
+    environment:
+      KAFKA_CLUSTERS_0_NAME: lab-kraft
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-1:29092,kafka-2:29092,kafka-3:29092
+      JAVA_OPTS: -Xmx256m
