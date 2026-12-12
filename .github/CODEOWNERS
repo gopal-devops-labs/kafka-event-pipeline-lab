@@ -1,0 +1,4 @@
+# Every file is owned by the repo owner: GitHub asks them to review every PR.
+# Enforced only if a branch ruleset turns on "Require review from Code Owners".
+# Owner: Gopal Sudarsanam (GitHub: @charyulu)
+* @charyulu
