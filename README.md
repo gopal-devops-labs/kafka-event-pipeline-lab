@@ -245,6 +245,7 @@ make up          # 3 brokers, waits until healthy (about 30 s)
 make topics      # user-events (3 partitions, 3 replicas) and user-events-dlq
 make status      # leaders, replicas, in-sync replicas, controller quorum
 make ui          # optional: Kafka UI on http://localhost:8080
+docker compose ps   # kafka-1, kafka-2, kafka-3 "Up (healthy)"; kafka-ui "Up" if started
 ```
 
 Then try the scenarios below. When you're done, follow [Cleanup](#cleanup).
@@ -387,5 +388,6 @@ gh run watch
 
 ```bash
 make clean       # stops the containers and deletes their data and the local database
+docker volume ls | grep kafka-event || echo "no lab volumes left"   # check: nothing left
 rm -rf .venv     # optional
 ```
