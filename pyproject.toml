@@ -1,3 +1,5 @@
+# Project metadata and tool settings (Ruff, pytest).
+# Dependencies are pinned in requirements.txt and requirements-dev.txt.
 [project]
 name = "kafka-event-pipeline-lab"
 version = "1.0.0"
@@ -5,16 +7,25 @@ description = "Resilient Kafka event pipeline in Python: idempotent producer, at
 requires-python = ">=3.12"
 license = "MIT"
 
+# Ruff: linter and formatter (replaces Flake8 and its plugins, isort and Black)
 [tool.ruff]
 line-length = 100
 target-version = "py312"
 
+# Rule sets turned on (each copies the checks of an older tool):
+#   pycodestyle (E, W: style and whitespace)
+#   pyflakes (F: logical errors)
+#   isort (I: import order)
+#   bugbear (B: likely bugs)
+#   pyupgrade (UP: newer syntax)
+#   bandit (S: security issues)
+#   simplify (SIM: shorter, cleaner code)
 [tool.ruff.lint]
-# pycodestyle, pyflakes, isort, bugbear, pyupgrade, bandit (security), simplify
-select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+select = ["E", "W", "F", "I", "B", "UP", "S", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]  # assert is how pytest checks results
+# S101 (use of assert) is off in tests only: assert is how pytest checks results
+"tests/**" = ["S101"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

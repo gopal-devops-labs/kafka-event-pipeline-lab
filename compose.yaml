@@ -2,6 +2,7 @@
 # Each node is both a broker and a controller, so the controller quorum survives one node failure.
 name: kafka-event-pipeline-lab
 
+# Shared settings for the 3 Kafka nodes, merged into each node with <<: *kafka-node
 x-kafka-node: &kafka-node
   image: apache/kafka:4.4.0
   restart: unless-stopped
@@ -13,6 +14,7 @@ x-kafka-node: &kafka-node
     retries: 30
     start_period: 10s
 
+# Shared environment variables for the 3 Kafka nodes, merged with <<: *kafka-env
 x-kafka-env: &kafka-env
   # Same cluster ID on every node: they format their storage as members of one cluster.
   CLUSTER_ID: B5WK1NN8T9mnZkE5HjwKCQ
@@ -41,7 +43,7 @@ services:
   kafka-1:
     <<: *kafka-node
     hostname: kafka-1
-    ports: ["127.0.0.1:9092:9092"]
+    ports: ["127.0.0.1:9092:9092"]  # Security: published on 127.0.0.1 only, so other machines can't connect
     environment:
       <<: *kafka-env
       KAFKA_NODE_ID: 1
@@ -51,7 +53,7 @@ services:
   kafka-2:
     <<: *kafka-node
     hostname: kafka-2
-    ports: ["127.0.0.1:9093:9092"]
+    ports: ["127.0.0.1:9093:9092"]  # Security: published on 127.0.0.1 only, so other machines can't connect
     environment:
       <<: *kafka-env
       KAFKA_NODE_ID: 2
@@ -61,7 +63,7 @@ services:
   kafka-3:
     <<: *kafka-node
     hostname: kafka-3
-    ports: ["127.0.0.1:9094:9092"]
+    ports: ["127.0.0.1:9094:9092"]  # Security: published on 127.0.0.1 only, so other machines can't connect
     environment:
       <<: *kafka-env
       KAFKA_NODE_ID: 3
@@ -93,7 +95,7 @@ services:
   kafka-ui:
     image: kafbat/kafka-ui:v1.5.1
     profiles: ["ui"]
-    ports: ["127.0.0.1:8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]  # Security: published on 127.0.0.1 only, so other machines can't connect
     depends_on:
       kafka-1: {condition: service_healthy}
     environment:

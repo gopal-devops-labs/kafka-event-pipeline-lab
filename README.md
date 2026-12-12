@@ -240,7 +240,7 @@ Managed services, not used here to keep the lab free:
 ## Quick start
 
 ```bash
-make venv        # .venv with the pinned dependencies
+make venv        # .venv with the pinned dependencies (Python targets also do this on first use)
 make up          # 3 brokers, waits until healthy (about 30 s)
 make topics      # user-events (3 partitions, 3 replicas) and user-events-dlq
 make status      # leaders, replicas, in-sync replicas, controller quorum
